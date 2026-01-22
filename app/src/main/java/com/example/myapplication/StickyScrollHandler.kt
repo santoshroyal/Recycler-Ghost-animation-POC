@@ -11,7 +11,7 @@ import kotlin.math.max
 class StickyScrollHandler(
     private val recyclerView: RecyclerView,
     private val overlayBinding: LayoutOverlayRedCellBinding,
-    private val topOffsetPx: Int = 0 // Optional offset if needed
+    private val stickyHeaderView: View // The view we want to stick below (TabLayout)
 ) : ViewTreeObserver.OnPreDrawListener {
 
     private var activeAnchorView: View? = null
@@ -46,13 +46,13 @@ class StickyScrollHandler(
              activeAnchorView!!.getLocationOnScreen(anchorCoords)
              val anchorBottom = anchorCoords[1] + activeAnchorView!!.height
              
-             val overlayParent = overlayBinding.root as View
-             val parentCoords = IntArray(2)
-             overlayParent.getLocationOnScreen(parentCoords)
-             val parentTop = parentCoords[1]
+             // Use Sticky Header bottom as the top boundary
+             val headerCoords = IntArray(2)
+             stickyHeaderView.getLocationOnScreen(headerCoords)
+             val stickyThresholdY = headerCoords[1] + stickyHeaderView.height
              
-             // If the bottom of the anchor is near the top of the container, it went UP.
-             if (anchorBottom <= parentTop + 200) { 
+             // If the bottom of the anchor is near the sticky threshold, it went UP.
+             if (anchorBottom <= stickyThresholdY + 200) { 
                  isPipModeActive = true
              } else {
                  isPipModeActive = false
@@ -77,7 +77,7 @@ class StickyScrollHandler(
         val maxAppHeight = (parentWidth * 9 / 16).toInt()
 
         if (anchor != null) {
-            // === ANCHOR IS VISIBLE ===
+            // === CALCULATE COORDINATES ===
             val anchorCoords = IntArray(2)
             anchor.getLocationOnScreen(anchorCoords)
             val anchorTop = anchorCoords[1]
@@ -86,9 +86,19 @@ class StickyScrollHandler(
             parentView.getLocationOnScreen(parentCoords)
             val parentTop = parentCoords[1]
             
-            val relativeY = (anchorTop - parentTop).toFloat()
+            // Get Sticky Header (Tab Layout) Bottom Position
+            val headerCoords = IntArray(2)
+            stickyHeaderView.getLocationOnScreen(headerCoords)
+            val stickyThresholdY = headerCoords[1] + stickyHeaderView.height
             
-            if (relativeY >= 0) {
+            // Calculate Y relative to the Parent
+            val anchorRelativeY = (anchorTop - parentTop).toFloat()
+            val stickyRelativeY = (stickyThresholdY - parentTop).toFloat()
+            
+            // Check if Anchor is below the Sticky Threshold
+            // If anchorTop >= stickyThresholdY, we are Inline.
+            
+            if (anchorTop >= stickyThresholdY) {
                 // === INLINE MODE ===
                 overlayView.visibility = View.VISIBLE
                 blackBackground.visibility = View.INVISIBLE
@@ -96,7 +106,7 @@ class StickyScrollHandler(
                 // Reset Transforms
                 overlayView.scaleX = 1f
                 overlayView.scaleY = 1f
-                overlayView.translationY = relativeY
+                overlayView.translationY = anchorRelativeY
                 overlayView.translationX = 0f
                 
                 // Ensure Full Size Layout
@@ -129,21 +139,23 @@ class StickyScrollHandler(
                     blackBackground.layoutParams = bParams
                 }
 
-                // Dynamic Shrink: Strictly 1:1 with scroll distance to keep bottom aligned
-                val scrollPast = -relativeY
-                val currentTheoreticalHeight = maxAppHeight - scrollPast
+                // Scroll Past is how far the anchor has moved ABOVE the threshold
+                val scrollPast = stickyThresholdY - anchorTop
+                val currentTheoreticalHeight = (maxAppHeight - scrollPast).toFloat()
                 
                 // Calculate minimum PIP height (e.g. 45% width * 9/16)
                 val minPipWidth = parentWidth * pipWidthPercent
                 val minPipHeight = minPipWidth * 9 / 16
                 
-                // Clamp height: Don't get smaller than PIP size
+                // Clamp height
                 val targetHeight = max(currentTheoreticalHeight, minPipHeight)
                 
-                // Calculate Scale based on Height ratio
+                // Calculate Scale
                 val scale = targetHeight / maxAppHeight
                 
-                applyPipScale(scale, parentWidth)
+                // Apply Scale & Position
+                // IMPORTANT: TranslationY must now be the Sticky Threshold (relative to parent)
+                applyPipScale(scale, parentWidth, stickyRelativeY)
                 isPipModeActive = true 
             }
             
@@ -153,6 +165,16 @@ class StickyScrollHandler(
                 overlayView.visibility = View.VISIBLE
                 blackBackground.visibility = View.VISIBLE
                 
+                // Re-calculate sticky position as it might change (e.g. AppBar collapse)
+                val headerCoords = IntArray(2)
+                stickyHeaderView.getLocationOnScreen(headerCoords)
+                val stickyThresholdY = headerCoords[1] + stickyHeaderView.height
+                
+                val parentCoords = IntArray(2)
+                parentView.getLocationOnScreen(parentCoords)
+                val parentTop = parentCoords[1]
+                val stickyRelativeY = (stickyThresholdY - parentTop).toFloat()
+
                 // Ensure Layouts
                 if (overlayView.width != parentWidth.toInt()) {
                     val params = overlayView.layoutParams
@@ -171,7 +193,7 @@ class StickyScrollHandler(
                 val minPipHeight = minPipWidth * 9 / 16
                 val minScale = minPipHeight / maxAppHeight
                 
-                applyPipScale(minScale, parentWidth)
+                applyPipScale(minScale, parentWidth, stickyRelativeY)
             } else {
                 overlayView.visibility = View.INVISIBLE
                 blackBackground.visibility = View.INVISIBLE
@@ -179,21 +201,26 @@ class StickyScrollHandler(
         }
     }
     
-    private fun applyPipScale(scale: Float, parentWidth: Float) {
+    private fun applyPipScale(scale: Float, parentWidth: Float, translationY: Float) {
         // Pivot: Top Center
         overlayView.pivotX = parentWidth / 2f
         overlayView.pivotY = 0f
         
-        // Apply Scale (GPU Accelerated)
+        // Apply Scale
         overlayView.scaleX = scale
         overlayView.scaleY = scale
         
-        // Reset Translation (Pivot handles centering)
+        // Apply Translation (Stick to the calculated threshold)
         overlayView.translationX = 0f
-        overlayView.translationY = 0f
+        overlayView.translationY = translationY
         
-        // Black Background: Scale Y to match Red Cell height
+        // Black Background
         blackBackground.pivotY = 0f
         blackBackground.scaleY = scale
+        // Black Background also needs to stick to the threshold?
+        // Yes, likely, or it should fill the space relative to the overlay.
+        // Assuming blackBackground is match_parent/top-aligned in overlay frame,
+        // we should translate it too.
+        blackBackground.translationY = translationY
     }
 }

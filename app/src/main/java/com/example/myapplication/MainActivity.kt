@@ -39,7 +39,7 @@ class MainActivity : AppCompatActivity() {
         stickyScrollHandler = StickyScrollHandler(
             recyclerView,
             overlayBinding,
-            topOffset
+            binding.tabLayout
         )
     }
 
