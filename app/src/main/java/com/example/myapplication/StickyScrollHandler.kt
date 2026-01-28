@@ -204,15 +204,15 @@ class StickyScrollHandler(
         // Pivot: Top Center
         overlayView.pivotX = parentWidth / 2f
         overlayView.pivotY = 0f
-        
+
         // Apply Scale
         overlayView.scaleX = scale
         overlayView.scaleY = scale
-        
+
         // Apply Translation (Stick to the calculated threshold)
         overlayView.translationX = 0f
         overlayView.translationY = translationY
-        
+
         // Black Background
         blackBackground.pivotY = 0f
         blackBackground.scaleY = scale
@@ -221,5 +221,17 @@ class StickyScrollHandler(
         // Assuming blackBackground is match_parent/top-aligned in overlay frame,
         // we should translate it too.
         blackBackground.translationY = translationY
+    }
+
+    fun cleanup() {
+        // Remove PreDraw listener to prevent memory leaks
+        overlayBinding.root.viewTreeObserver.removeOnPreDrawListener(this)
+
+        // Clear anchor reference
+        activeAnchorView = null
+
+        // Hide overlay views
+        overlayView.visibility = View.INVISIBLE
+        blackBackground.visibility = View.INVISIBLE
     }
 }

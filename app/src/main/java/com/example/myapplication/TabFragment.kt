@@ -8,11 +8,17 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.myapplication.databinding.FragmentTabBinding
 import androidx.recyclerview.widget.DividerItemDecoration
+import com.example.myapplication.databinding.LayoutOverlayRedCellBinding
+import com.google.android.material.tabs.TabLayout
 
 class TabFragment : Fragment() {
 
     private var _binding: FragmentTabBinding? = null
     private val binding get() = _binding!!
+
+    // Fragment-scoped handler
+    private var stickyScrollHandler: StickyScrollHandler? = null
+    private var overlayBinding: LayoutOverlayRedCellBinding? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -25,10 +31,24 @@ class TabFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Create a list with a "RED_CELL" at index 3
+        // Initialize overlay and handler
+        overlayBinding = LayoutOverlayRedCellBinding.inflate(
+            layoutInflater,
+            binding.overlayContainer,
+            true
+        )
+
+        val tabLayout = requireActivity().findViewById<TabLayout>(R.id.tabLayout)
+
+        stickyScrollHandler = StickyScrollHandler(
+            overlayBinding!!,
+            tabLayout
+        )
+
+        // Create a list with RED_CELL every 10 items starting at position 5
         val items = ArrayList<String>()
-        for (i in 0..20) {
-            if (i == 3) {
+        for (i in 0..50) {
+            if (i == 5) {
                 items.add("RED_CELL")
             } else {
                 items.add("Headline Item $i: Lorem ipsum dolor sit amet")
@@ -37,7 +57,7 @@ class TabFragment : Fragment() {
 
         // Pass the anchor state callback
         val adapter = RecyclerAdapter(items) { view, isAttached ->
-            (activity as? MainActivity)?.updateAnchor(view, isAttached)
+            handleAnchorStateChange(view, isAttached)
         }
 
         binding.recyclerView.layoutManager = LinearLayoutManager(context)
@@ -55,8 +75,22 @@ class TabFragment : Fragment() {
         }
     }
 
+    private fun handleAnchorStateChange(view: View, isAttached: Boolean) {
+        if (isAttached) {
+            stickyScrollHandler?.attachAnchor(view)
+        } else {
+            stickyScrollHandler?.detachAnchor()
+        }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+
+        // Cleanup handler to prevent memory leaks
+        stickyScrollHandler?.cleanup()
+        stickyScrollHandler = null
+        overlayBinding = null
+
         _binding = null
     }
 }
