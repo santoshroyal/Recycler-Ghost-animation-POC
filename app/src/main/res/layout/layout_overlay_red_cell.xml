@@ -33,18 +33,20 @@
             android:textColor="#FFFFFF"
             android:textStyle="bold"
             android:layout_gravity="center" />
-            
-        <!-- Close Button (Hidden by default) -->
-        <ImageView
-            android:id="@+id/btnClosePip"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
-            android:layout_gravity="top|end"
-            android:layout_margin="8dp"
-            android:visibility="gone"
-            app:tint="#FFFFFF" />
-            
+
     </FrameLayout>
+
+    <!-- Close Button - Fixed position on black background, doesn't scale with video -->
+    <ImageView
+        android:id="@+id/btnClosePip"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:src="@android:drawable/ic_menu_close_clear_cancel"
+        android:layout_margin="8dp"
+        android:visibility="gone"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        app:tint="#FFFFFF"
+        app:layout_constraintTop_toTopOf="@id/blackBackground"
+        app:layout_constraintEnd_toEndOf="@id/blackBackground" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

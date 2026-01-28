@@ -8,8 +8,10 @@ import com.example.myapplication.databinding.ItemHeadlineBinding
 import com.example.myapplication.databinding.ItemRedCellBinding
 
 class RecyclerAdapter(
-    private val items: List<String>,
-    private val onAnchorStateChanged: (View, Boolean) -> Unit
+    private val items: MutableList<String>,
+    private val onAnchorStateChanged: (View, Boolean, Int) -> Unit, // Added position parameter
+    private val onAnchorClicked: (View, Int) -> Unit, // Click callback
+    private val onItemRemoved: ((Int) -> Unit)? = null // Callback when item is removed
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     companion object {
@@ -48,6 +50,22 @@ class RecyclerAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         if (holder is HeadlineViewHolder) {
             holder.binding.textViewHeadline.text = items[position]
+            holder.binding.btnCloseHeadline.setOnClickListener {
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) {
+                    items.removeAt(pos)
+                    notifyItemRemoved(pos)
+                    onItemRemoved?.invoke(pos)
+                }
+            }
+        } else if (holder is RedCellViewHolder) {
+            // Disable recycling for RED_CELL views to prevent View reference issues with PIP
+            holder.setIsRecyclable(false)
+
+            // Set click listener to make this cell PIP-eligible
+            holder.itemView.setOnClickListener {
+                onAnchorClicked(holder.itemView, holder.bindingAdapterPosition)
+            }
         }
     }
 
@@ -56,14 +74,14 @@ class RecyclerAdapter(
     override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
         super.onViewAttachedToWindow(holder)
         if (holder is RedCellViewHolder) {
-            onAnchorStateChanged(holder.itemView, true)
+            onAnchorStateChanged(holder.itemView, true, holder.bindingAdapterPosition)
         }
     }
 
     override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
         super.onViewDetachedFromWindow(holder)
         if (holder is RedCellViewHolder) {
-            onAnchorStateChanged(holder.itemView, false)
+            onAnchorStateChanged(holder.itemView, false, holder.bindingAdapterPosition)
         }
     }
 }
