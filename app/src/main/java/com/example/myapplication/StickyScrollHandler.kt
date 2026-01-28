@@ -16,7 +16,10 @@ class StickyScrollHandler(
     private var activeAnchorView: View? = null
     
     // Track state when anchor is not visible
-    private var isPipModeActive = false 
+    private var isPipModeActive = false
+
+    // Track scroll direction for PIP detection
+    private var lastScrollDy = 0
     
     private val overlayView = overlayBinding.redCellActor
     private val blackBackground = overlayBinding.blackBackground
@@ -39,25 +42,20 @@ class StickyScrollHandler(
         updateOverlay()
     }
 
+    fun onScroll(dy: Int) {
+        if (dy != 0) {
+            lastScrollDy = dy
+        }
+    }
+
     fun detachAnchor() {
         if (activeAnchorView != null) {
-             val anchorCoords = IntArray(2)
-             activeAnchorView!!.getLocationOnScreen(anchorCoords)
-             val anchorBottom = anchorCoords[1] + activeAnchorView!!.height
-             
-             // Use Sticky Header bottom as the top boundary
-             val headerCoords = IntArray(2)
-             stickyHeaderView.getLocationOnScreen(headerCoords)
-             val stickyThresholdY = headerCoords[1] + stickyHeaderView.height
-             
-             // If the bottom of the anchor is near the sticky threshold, it went UP.
-             if (anchorBottom <= stickyThresholdY + 200) { 
-                 isPipModeActive = true
-             } else {
-                 isPipModeActive = false
-             }
+            // Use scroll direction instead of position threshold
+            // dy > 0 means content moved up (user scrolled to see items below)
+            // This means RED_CELL exited from TOP of screen → enter PIP
+            isPipModeActive = lastScrollDy > 0
         }
-        
+
         activeAnchorView = null
         updateOverlay()
     }

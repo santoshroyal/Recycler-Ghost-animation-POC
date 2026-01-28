@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.example.myapplication.databinding.FragmentTabBinding
 import androidx.recyclerview.widget.DividerItemDecoration
 import com.example.myapplication.databinding.LayoutOverlayRedCellBinding
@@ -65,6 +66,13 @@ class TabFragment : Fragment() {
             DividerItemDecoration(context, DividerItemDecoration.VERTICAL)
         )
         binding.recyclerView.adapter = adapter
+
+        // Track scroll direction for PIP detection
+        binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                stickyScrollHandler?.onScroll(dy)
+            }
+        })
         
         // Setup Swipe Refresh
         binding.swipeRefreshLayout.setOnRefreshListener {
