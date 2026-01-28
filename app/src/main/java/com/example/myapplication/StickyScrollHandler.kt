@@ -9,7 +9,6 @@ import com.example.myapplication.databinding.LayoutOverlayRedCellBinding
 import kotlin.math.max
 
 class StickyScrollHandler(
-    private val recyclerView: RecyclerView,
     private val overlayBinding: LayoutOverlayRedCellBinding,
     private val stickyHeaderView: View // The view we want to stick below (TabLayout)
 ) : ViewTreeObserver.OnPreDrawListener {

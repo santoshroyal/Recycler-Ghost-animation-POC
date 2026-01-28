@@ -53,9 +53,6 @@ class TabFragment : Fragment() {
                 binding.swipeRefreshLayout.isRefreshing = false
             }, 2000)
         }
-
-        // Connect to MainActivity's Sticky Handler
-        (activity as? MainActivity)?.setupSync(binding.recyclerView)
     }
 
     override fun onDestroyView() {
